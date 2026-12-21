@@ -15,9 +15,9 @@ test(
     const { eq, inArray } = await import("drizzle-orm");
     const { getDb } = await import("../../src/server/db/client.ts");
     const schema = await import("../../src/server/db/schema.ts");
+    const { InputError } = await import("../../src/server/errors.ts");
     const { createRecord, loadWorkspace, saveTime } =
       await import("../../src/server/workspace/service.ts");
-    const { InputError } = await import("../../src/server/errors.ts");
 
     const db = getDb();
     const emails = ["iso-owner-a@example.test", "iso-owner-b@example.test"];
@@ -117,11 +117,6 @@ test(
         seededClients,
         firmB.id,
         "Shared Name Client",
-      );
-      const alphaOnlyId = fixtureId(
-        seededClients,
-        firmA.id,
-        "Alpha Only Client",
       );
 
       await db.insert(schema.projects).values([
@@ -300,7 +295,7 @@ test(
               kind: "project",
               values: {
                 title: "Sneaky Project",
-                clientId: alphaOnlyId,
+                clientId: sharedAId,
                 due: "2026-12-01",
               },
             }),
@@ -311,7 +306,7 @@ test(
               kind: "invoice",
               values: {
                 title: "Sneaky Invoice",
-                clientId: alphaOnlyId,
+                clientId: sharedAId,
                 amount: 100,
                 due: "2026-12-01",
               },
@@ -323,7 +318,7 @@ test(
               kind: "contract",
               values: {
                 title: "Sneaky Contract",
-                clientId: alphaOnlyId,
+                clientId: sharedAId,
               },
             }),
             "Unknown client",

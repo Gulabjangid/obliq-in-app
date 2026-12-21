@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { WorkspaceData } from "@/types/workspace";
 import type { FirmSession } from "../auth/session";
 import { getDb } from "../db/client";
@@ -33,8 +33,9 @@ export async function loadWorkspace(
 ): Promise<WorkspaceData> {
   const db = getDb();
   const { firmId } = session;
+
   const [
-    clientRows,
+    rawClientRows,
     projectRows,
     invoiceRows,
     documentRows,
@@ -42,6 +43,7 @@ export async function loadWorkspace(
     teamRows,
     entryRows,
     firmRows,
+    clientProjectCounts,
   ] = await Promise.all([
     db
       .select({
@@ -50,7 +52,6 @@ export async function loadWorkspace(
         contact: clients.contact,
         email: clients.email,
         status: clients.status,
-        projects: db.$count(projects, eq(projects.clientId, clients.id)),
       })
       .from(clients)
       .where(eq(clients.firmId, firmId))
@@ -137,9 +138,28 @@ export async function loadWorkspace(
       .from(firms)
       .where(eq(firms.id, firmId))
       .limit(1),
+    // Pre-aggregate project counts to avoid N+1 queries — one GROUP BY
+    // instead of one correlated subquery per client row.
+    db
+      .select({
+        clientId: projects.clientId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(projects)
+      .where(eq(projects.firmId, firmId))
+      .groupBy(projects.clientId),
   ]);
+
   const firm = firmRows[0];
   if (!firm) throw new Error("Firm not found for workspace session");
+
+  const projectCountMap = new Map(
+    clientProjectCounts.map((row) => [row.clientId, row.count]),
+  );
+  const clientRows = rawClientRows.map((row) => ({
+    ...row,
+    projects: projectCountMap.get(row.id) ?? 0,
+  }));
   return {
     clients: clientRows,
     projects: projectRows,
